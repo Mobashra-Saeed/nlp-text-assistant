@@ -4,17 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NLP Text Assistant & Spellchecker</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="app-container">
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
-            <div class="brand">
-                <div class="logo-icon">N</div>
-                <h2>NLP Assistant</h2>
-            </div>
+    <div class="brand">
+        <img class="brand-quill" src="{{ url_for('static', filename='favicon.svg') }}" width="40" height="40" alt="" aria-hidden="true">
+        <h2>NLP Text Assistant</h2>
+        
+    </div>
             
             <nav class="nav-menu">
                 <button class="nav-btn active" id="btn-editor-view">
@@ -52,7 +54,7 @@
             <section id="editor-view" class="view-section active">
                 <header class="view-header">
                     <div>
-                        <h1>Real-Time Text Canvas</h1>
+                        <h1> <span class="title-gradient"> Real-Time Text Canvas</span></h1>
                         <p>Type or paste text. Click an underlined word, then choose a suggestion to replace it.</p>
                     </div>
                     <div class="status-badge" id="status-indicator">
@@ -61,7 +63,7 @@
                 </header>
 
                 <div class="editor-wrapper">
-                    <div id="editor-canvas" contenteditable="true" placeholder="Start typing here... (e.g., 'I definitive need to visit my freind in London, but I want too go early.')"></div>
+                    <div id="editor-canvas" contenteditable="true" placeholder="Start typing here..."></div>
                     <div id="editor-autocomplete" class="editor-autocomplete hidden" aria-live="polite">
                         <div id="autocomplete-results" class="autocomplete-results"></div>
                     </div>
@@ -101,13 +103,15 @@
 
                 <div class="benchmark-details-card">
                     <h3>Evaluation Details</h3>
-                    <div class="detail-row"><span>Dataset rows:</span> <strong id="val-total">--</strong></div>
+                    <div class="detail-row"><span>Dataset rows (typos / identity):</span> <strong id="val-total">--</strong></div>
                     <div class="detail-row"><span>True Positives:</span> <strong id="val-tp">--</strong></div>
                     <div class="detail-row"><span>False Positives:</span> <strong id="val-fp">--</strong></div>
                     <div class="detail-row"><span>False Negatives:</span> <strong id="val-fn">--</strong></div>
                     <div class="detail-row"><span>True Negatives:</span> <strong id="val-tn">--</strong></div>
                     <div class="detail-row"><span>Correct target in top 1:</span> <strong id="val-top1">--</strong></div>
                     <div class="detail-row"><span>Correct target in top 5:</span> <strong id="val-top5">--</strong></div>
+                    <div class="detail-row"><span>Typo-only exact match (top 1):</span> <strong id="val-typo-top1">--</strong></div>
+                    <div class="detail-row"><span>Typo-only exact match (top 5):</span> <strong id="val-typo-top5">--</strong></div>
                     <div class="detail-row"><span>Execution Time:</span> <strong id="val-time">--</strong></div>
                     <p class="metric-note">Accuracy, precision, recall, and F1 measure typo detection (changed vs. unchanged). Top-1 and top-5 measure whether the expected correction is ranked among the suggestions.</p>
                 </div>

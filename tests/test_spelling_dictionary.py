@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from nlp_engine import NLPEngine
@@ -24,6 +26,67 @@ class SpellingDictionaryTests(unittest.TestCase):
         self.assertTrue(engine.is_known("boutique"))
         self.assertIn("boutique", engine.get_corrections("boutiqe"))
         self.assertTrue(engine.autocomplete("bout"))
+
+    def test_benchmark_reports_typo_only_and_full_dataset_metrics(self):
+        suggestions = {
+            "wrng": ["wrong"],
+            "speling": ["spewing", "spelling"],
+            "word": ["word"],
+            "plain": ["plane"],
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            benchmark_path = Path(temp_dir) / "benchmark.csv"
+            benchmark_path.write_text(
+                "misspelled_word,correct_target\n"
+                "wrng,wrong\n"
+                "speling,spelling\n"
+                "word,word\n"
+                "plain,plain\n",
+                encoding="utf-8",
+            )
+            with patch.object(
+                self.engine,
+                "get_corrections",
+                side_effect=lambda word, top_n=5: suggestions[word],
+            ):
+                metrics = self.engine.evaluate_benchmark(str(benchmark_path))
+
+        self.assertEqual(metrics["typo_cases"], 2)
+        self.assertEqual(metrics["identity_cases"], 2)
+        self.assertEqual(
+            (
+                metrics["true_positives"],
+                metrics["false_positives"],
+                metrics["false_negatives"],
+                metrics["true_negatives"],
+            ),
+            (2, 1, 0, 1),
+        )
+        self.assertEqual(metrics["correct_top1"], 2)
+        self.assertEqual(metrics["correct_top5"], 3)
+        self.assertEqual(metrics["typo_top1_hits"], 1)
+        self.assertEqual(metrics["typo_top5_hits"], 2)
+        self.assertEqual(metrics["typo_correction_top1"], 0.5)
+        self.assertEqual(metrics["typo_correction_top5"], 1.0)
+        self.assertTrue(
+            {
+                "total_words",
+                "true_positives",
+                "false_positives",
+                "false_negatives",
+                "true_negatives",
+                "accuracy",
+                "precision",
+                "recall",
+                "f1_score",
+                "correct_top1",
+                "correct_top5",
+                "correction_accuracy_top1",
+                "correction_accuracy_top5",
+                "execution_time_seconds",
+            }.issubset(metrics)
+        )
 
 
 if __name__ == "__main__":

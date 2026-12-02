@@ -5,12 +5,13 @@ from api_aggregator import APIAggregator
 from nlp_engine import NLPEngine
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-UI_DIR = os.path.join(PROJECT_DIR, 'nlp-text-assistant')
+TEMPLATE_DIR = os.path.join(PROJECT_DIR, 'templates')
+STATIC_DIR = os.path.join(PROJECT_DIR, 'static')
 
 app = Flask(
     __name__,
-    template_folder=os.path.join(UI_DIR, 'templates'),
-    static_folder=os.path.join(UI_DIR, 'static')
+    template_folder=TEMPLATE_DIR,
+    static_folder=STATIC_DIR,
 )
 CORS(app)
 

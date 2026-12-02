@@ -190,14 +190,18 @@ class NLPEngine:
     def evaluate_benchmark(self, csv_filepath):
         """
         Evaluate typo detection and correction against labeled word pairs.
-        Classification metrics measure whether a word is changed; top-k hit
-        rates measure whether the expected correction appears in suggestions.
+        Tracks both full-dataset metrics and typo-only correction hit rates
+        so unchanged identity rows do not inflate typo performance.
         """
         start_time = time.time()
-        tp, fp, fn, tn = 0, 0, 0, 0
+        tp = fp = fn = tn = 0
         total_cases = 0
+        typo_cases = 0
+        identity_cases = 0
         correct_top1 = 0
         correct_top5 = 0
+        typo_top1_hits = 0
+        typo_top5_hits = 0
         required_columns = {"misspelled_word", "correct_target"}
 
         with open(csv_filepath, mode='r', encoding='utf-8') as f:
@@ -224,19 +228,30 @@ class NLPEngine:
                 actual_typo = misspelled != correct_target
                 predicted_typo = predicted_word != misspelled
 
-                if correct_target == predicted_word:
+                hit_top1 = correct_target == predicted_word
+                hit_top5 = correct_target in suggestions
+
+                if hit_top1:
                     correct_top1 += 1
-                if correct_target in suggestions:
+                if hit_top5:
                     correct_top5 += 1
 
-                if actual_typo and predicted_typo:
-                    tp += 1
-                elif predicted_typo:
-                    fp += 1
-                elif actual_typo:
-                    fn += 1
+                if actual_typo:
+                    typo_cases += 1
+                    if hit_top1:
+                        typo_top1_hits += 1
+                    if hit_top5:
+                        typo_top5_hits += 1
+                    if predicted_typo:
+                        tp += 1
+                    else:
+                        fn += 1
                 else:
-                    tn += 1
+                    identity_cases += 1
+                    if predicted_typo:
+                        fp += 1
+                    else:
+                        tn += 1
 
         exec_time = round(time.time() - start_time, 3)
         accuracy = round((tp + tn) / total_cases, 4) if total_cases > 0 else 0
@@ -246,6 +261,8 @@ class NLPEngine:
 
         return {
             "total_words": total_cases,
+            "typo_cases": typo_cases,
+            "identity_cases": identity_cases,
             "true_positives": tp,
             "false_positives": fp,
             "false_negatives": fn,
@@ -254,9 +271,14 @@ class NLPEngine:
             "precision": precision,
             "recall": recall,
             "f1_score": f1_score,
+            "identity_false_positive_rate": round(fp / identity_cases, 4) if identity_cases > 0 else 0,
             "correct_top1": correct_top1,
             "correct_top5": correct_top5,
             "correction_accuracy_top1": round(correct_top1 / total_cases, 4) if total_cases > 0 else 0,
             "correction_accuracy_top5": round(correct_top5 / total_cases, 4) if total_cases > 0 else 0,
+            "typo_top1_hits": typo_top1_hits,
+            "typo_top5_hits": typo_top5_hits,
+            "typo_correction_top1": round(typo_top1_hits / typo_cases, 4) if typo_cases > 0 else 0,
+            "typo_correction_top5": round(typo_top5_hits / typo_cases, 4) if typo_cases > 0 else 0,
             "execution_time_seconds": exec_time
         }

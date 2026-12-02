@@ -134,7 +134,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 500);
     }
 
-    editor.addEventListener('keyup', triggerAutocompleteFromEditor);
+    editor.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(analyzeText, 500);
+        triggerAutocompleteFromEditor();
+    });
     editor.addEventListener('click', triggerAutocompleteFromEditor);
     editor.addEventListener('focus', triggerAutocompleteFromEditor);
 
@@ -159,14 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         editorView.classList.remove('active');
     });
 
-    // 400ms Debouncing Logic
-    editor.addEventListener('input', () => {
-        statusIndicator.innerHTML = '<span class="pulse-dot" style="background:#f59e0b"></span> Checking...';
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            analyzeText();
-        }, 400);
-    });
+
 
     async function analyzeText() {
         const rawText = editor.innerText;
@@ -335,6 +332,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Benchmark Execution
+    function animatePercentage(elementId, percentage) {
+        const element = document.getElementById(elementId);
+        const duration = 600;
+        const startTime = performance.now();
+
+        function updatePercentage(currentTime) {
+            const progress = Math.min((currentTime - startTime) / duration, 1);
+            element.textContent = `${(percentage * progress).toFixed(1)}%`;
+
+            if (progress < 1) {
+                requestAnimationFrame(updatePercentage);
+            }
+        }
+
+        requestAnimationFrame(updatePercentage);
+    }
+
     runBenchmarkBtn.addEventListener('click', async () => {
         runBenchmarkBtn.disabled = true;
         runBenchmarkBtn.innerText = 'Evaluating...';
@@ -346,18 +360,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(data.error || 'Benchmark evaluation failed');
             }
 
-            document.getElementById('val-accuracy').textContent = (data.accuracy * 100).toFixed(1) + '%';
-            document.getElementById('val-precision').textContent = (data.precision * 100).toFixed(1) + '%';
-            document.getElementById('val-recall').textContent = (data.recall * 100).toFixed(1) + '%';
-            document.getElementById('val-f1').textContent = (data.f1_score * 100).toFixed(1) + '%';
+            animatePercentage('val-accuracy', data.accuracy * 100);
+            animatePercentage('val-precision', data.precision * 100);
+            animatePercentage('val-recall', data.recall * 100);
+            animatePercentage('val-f1', data.f1_score * 100);
 
-            document.getElementById('val-total').textContent = data.total_words;
+            document.getElementById('val-total').textContent = `${data.total_words} (${data.typo_cases} typos / ${data.identity_cases} identity)`;
             document.getElementById('val-tp').textContent = data.true_positives;
             document.getElementById('val-fp').textContent = data.false_positives;
             document.getElementById('val-fn').textContent = data.false_negatives;
             document.getElementById('val-tn').textContent = data.true_negatives;
             document.getElementById('val-top1').textContent = `${data.correct_top1} (${(data.correction_accuracy_top1 * 100).toFixed(1)}%)`;
             document.getElementById('val-top5').textContent = `${data.correct_top5} (${(data.correction_accuracy_top5 * 100).toFixed(1)}%)`;
+            document.getElementById('val-typo-top1').textContent = `${data.typo_top1_hits} / ${data.typo_cases} (${(data.typo_correction_top1 * 100).toFixed(1)}%)`;
+            document.getElementById('val-typo-top5').textContent = `${data.typo_top5_hits} / ${data.typo_cases} (${(data.typo_correction_top5 * 100).toFixed(1)}%)`;
             document.getElementById('val-time').textContent = data.execution_time_seconds + 's';
 
             const contextMetrics = data.context_benchmark;
