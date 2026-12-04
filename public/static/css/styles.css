@@ -20,6 +20,7 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+
     font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -228,6 +229,31 @@ body {
 .view-header p {
     color: var(--ink-muted);
     margin-top: 4px;
+}
+
+.benchmark-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.benchmark-dataset-control {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--ink-secondary);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.benchmark-dataset-control select {
+    min-width: 240px;
+    padding: 10px 12px;
+    border: 1px solid var(--gold-border);
+    border-radius: 9px;
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+    font: inherit;
 }
 
 /* Keep status badge hidden cleanly */
@@ -593,6 +619,16 @@ body {
         align-items: flex-start;
         flex-direction: column;
         gap: 16px;
+    }
+
+    .benchmark-controls {
+        width: 100%;
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .benchmark-dataset-control select {
+        width: 100%;
     }
 
     .metrics-grid {

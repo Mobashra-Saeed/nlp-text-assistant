@@ -6,7 +6,21 @@ from nlp_engine import NLPEngine
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE_DIR = os.path.join(PROJECT_DIR, 'templates')
-STATIC_DIR = os.path.join(PROJECT_DIR, 'static')
+STATIC_DIR = os.path.join(PROJECT_DIR, 'public', 'static')
+BENCHMARK_DATASETS = {
+    "real_benchmark_500": {
+        "path": os.path.join(
+            PROJECT_DIR, "misspelled-words", "real_benchmark_500.csv"
+        ),
+        "file": "misspelled-words/real_benchmark_500.csv",
+        "name": "Real spelling errors (500 pairs)",
+    },
+    "benchmark_500": {
+        "path": os.path.join(PROJECT_DIR, "benchmark_500.csv"),
+        "file": "benchmark_500.csv",
+        "name": "Original mixed benchmark (730 rows)",
+    },
+}
 
 app = Flask(
     __name__,
@@ -43,9 +57,20 @@ def autocomplete():
 
 @app.route('/api/evaluate', methods=['POST'])
 def evaluate():
-    benchmark_path = os.path.join(PROJECT_DIR, 'benchmark_500.csv')
-    if not os.path.exists(benchmark_path):
-        return jsonify({"error": "benchmark_500.csv dataset not found"}), 404
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Benchmark request must be a JSON object"}), 400
+
+    dataset_id = data.get("dataset", "real_benchmark_500")
+    if not isinstance(dataset_id, str) or dataset_id not in BENCHMARK_DATASETS:
+        return jsonify({"error": "Unsupported benchmark dataset"}), 400
+
+    dataset = BENCHMARK_DATASETS[dataset_id]
+    benchmark_path = dataset["path"]
+    if not os.path.isfile(benchmark_path):
+        return jsonify({"error": f"{dataset['file']} dataset not found"}), 404
 
     context_benchmark_path = os.path.join(PROJECT_DIR, 'benchmark_context.csv')
     if not os.path.exists(context_benchmark_path):
@@ -56,6 +81,8 @@ def evaluate():
         metrics["context_benchmark"] = aggregator.evaluate_context_benchmark(
             context_benchmark_path
         )
+        metrics["benchmark_name"] = dataset["name"]
+        metrics["benchmark_file"] = dataset["file"]
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     return jsonify(metrics)

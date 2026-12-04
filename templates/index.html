@@ -75,11 +75,20 @@
                 <header class="view-header">
                     <div>
                         <h1>Spelling Benchmark</h1>
-                        <p>Evaluate spelling detection and correction against the labeled CSV dataset.</p>
+                        <p>Choose a dataset to inspect spelling detection and correction performance.</p>
                     </div>
-                    <button class="primary-btn" id="run-benchmark-btn">
-                        Run Model Evaluation
-                    </button>
+                    <div class="benchmark-controls">
+                        <label class="benchmark-dataset-control" for="benchmark-dataset">
+                            Evaluation dataset
+                            <select id="benchmark-dataset">
+                                <option value="real_benchmark_500" selected>Real spelling errors (500 pairs)</option>
+                                <option value="benchmark_500">Original mixed benchmark (730 rows)</option>
+                            </select>
+                        </label>
+                        <button class="primary-btn" id="run-benchmark-btn">
+                            Run Model Evaluation
+                        </button>
+                    </div>
                 </header>
 
                 <div class="metrics-grid" id="metrics-container">
@@ -103,17 +112,19 @@
 
                 <div class="benchmark-details-card">
                     <h3>Evaluation Details</h3>
+                    <div class="detail-row"><span>Evaluated dataset:</span> <strong id="val-dataset">--</strong></div>
                     <div class="detail-row"><span>Dataset rows (typos / identity):</span> <strong id="val-total">--</strong></div>
                     <div class="detail-row"><span>True Positives:</span> <strong id="val-tp">--</strong></div>
                     <div class="detail-row"><span>False Positives:</span> <strong id="val-fp">--</strong></div>
                     <div class="detail-row"><span>False Negatives:</span> <strong id="val-fn">--</strong></div>
                     <div class="detail-row"><span>True Negatives:</span> <strong id="val-tn">--</strong></div>
+                    <div class="detail-row"><span>Identity false-positive rate:</span> <strong id="val-identity-fpr">--</strong></div>
                     <div class="detail-row"><span>Correct target in top 1:</span> <strong id="val-top1">--</strong></div>
                     <div class="detail-row"><span>Correct target in top 5:</span> <strong id="val-top5">--</strong></div>
                     <div class="detail-row"><span>Typo-only exact match (top 1):</span> <strong id="val-typo-top1">--</strong></div>
                     <div class="detail-row"><span>Typo-only exact match (top 5):</span> <strong id="val-typo-top5">--</strong></div>
                     <div class="detail-row"><span>Execution Time:</span> <strong id="val-time">--</strong></div>
-                    <p class="metric-note">Accuracy, precision, recall, and F1 measure typo detection (changed vs. unchanged). Top-1 and top-5 measure whether the expected correction is ranked among the suggestions.</p>
+                    <p class="metric-note" id="benchmark-note">Accuracy, precision, recall, and F1 measure typo detection (changed vs. unchanged). Top-1 and top-5 measure whether the expected correction is ranked among the suggestions.</p>
                 </div>
 
                 <div class="benchmark-details-card context-benchmark-card">

@@ -17,6 +17,21 @@ class SpellingDictionaryTests(unittest.TestCase):
     def test_boutique_typo_gets_dictionary_candidate(self):
         self.assertIn("boutique", self.engine.get_corrections("boutiqe"))
 
+    def test_engine_precomputes_known_words_and_soundex_index(self):
+        with patch("nlp_engine.brown.words", return_value=["alpha", "beta", "alpha"]):
+            engine = NLPEngine()
+
+        self.assertEqual(engine.vocabulary, {"alpha", "beta"})
+        self.assertEqual(
+            engine.soundex_to_words[engine.soundex("alpha")],
+            {"alpha"},
+        )
+        self.assertEqual(
+            engine.known_words,
+            engine.vocabulary | engine.dictionary_vocabulary | engine.custom_vocabulary,
+        )
+        self.assertTrue(engine.is_known("ALPHA"))
+
     def test_engine_can_start_without_brown_corpus(self):
         with patch("nlp_engine.brown.words", side_effect=LookupError):
             with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "0"}):

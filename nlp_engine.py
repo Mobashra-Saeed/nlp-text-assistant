@@ -28,6 +28,8 @@ class NLPEngine:
         self.word_counts = defaultdict(int)
         self.word_probs = {}
         self.length_to_words = defaultdict(set)
+        self.soundex_to_words = defaultdict(set)
+        self.known_words = set()
         self.total_words = 0
         self._build_corpus()
 
@@ -58,6 +60,11 @@ class NLPEngine:
         for word, count in self.word_counts.items():
             self.word_probs[word] = count / self.total_words
             self.length_to_words[len(word)].add(word)
+            self.soundex_to_words[self.soundex(word)].add(word)
+
+        self.known_words = (
+            self.vocabulary | self.dictionary_vocabulary | self.custom_vocabulary
+        )
 
     @staticmethod
     def soundex(word):
@@ -112,13 +119,8 @@ class NLPEngine:
         return set(e2 for e1 in self.get_edits_one(word) for e2 in self.get_edits_one(e1))
 
     def is_known(self, word):
-        """Returns True if word is in Brown or the English spelling dictionary."""
-        normalized = word.lower()
-        return (
-            normalized in self.vocabulary
-            or normalized in self.dictionary_vocabulary
-            or normalized in self.custom_vocabulary
-        )
+        """Returns True if word is in known vocabulary sets."""
+        return word.lower() in self.known_words
 
     def get_corrections(self, word, top_n=5):
         """
@@ -139,14 +141,14 @@ class NLPEngine:
         candidates.update(known_e1)
         candidates.update(known_e2)
 
-        # 2. Phonetic Soundex Matching within length window ± 2
+        # 2. Precomputed phonetic Soundex matching within length window plus or minus 2
         target_soundex = self.soundex(word)
-        length_window = range(max(1, len(word) - 2), len(word) + 3)
-        
-        for w_len in length_window:
-            for w in self.length_to_words[w_len]:
-                if self.soundex(w) == target_soundex:
-                    candidates.add(w)
+        min_len = max(1, len(word) - 2)
+        max_len = len(word) + 2
+
+        for candidate in self.soundex_to_words.get(target_soundex, ()):
+            if min_len <= len(candidate) <= max_len:
+                candidates.add(candidate)
 
         if not candidates:
             return []
@@ -164,7 +166,7 @@ class NLPEngine:
             edit_dist = 1 if candidate in known_e1 else (2 if candidate in known_e2 else 3)
             
             # Weighted rank formula
-            score = (bigram_score * 4.0) + (prob_score * 0.2) - (edit_dist * 1.5)
+            score = (bigram_score * 4.0) + (prob_score * 0.5) - (edit_dist * 1.0)
             scored.append((candidate, score))
 
         scored.sort(key=lambda x: x[1], reverse=True)

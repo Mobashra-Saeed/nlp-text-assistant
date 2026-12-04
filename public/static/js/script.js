@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const editorView = document.getElementById('editor-view');
     const benchmarkView = document.getElementById('benchmark-view');
     const runBenchmarkBtn = document.getElementById('run-benchmark-btn');
+    const benchmarkDataset = document.getElementById('benchmark-dataset');
     const autocompleteMenu = document.getElementById('editor-autocomplete');
     const autocompleteResults = document.getElementById('autocomplete-results');
 
@@ -354,7 +355,11 @@ document.addEventListener('DOMContentLoaded', () => {
         runBenchmarkBtn.innerText = 'Evaluating...';
 
         try {
-            const res = await fetch('/api/evaluate', { method: 'POST' });
+            const res = await fetch('/api/evaluate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ dataset: benchmarkDataset.value })
+            });
             const data = await res.json();
             if (!res.ok) {
                 throw new Error(data.error || 'Benchmark evaluation failed');
@@ -365,16 +370,23 @@ document.addEventListener('DOMContentLoaded', () => {
             animatePercentage('val-recall', data.recall * 100);
             animatePercentage('val-f1', data.f1_score * 100);
 
+            document.getElementById('val-dataset').textContent = `${data.benchmark_name} (${data.benchmark_file})`;
             document.getElementById('val-total').textContent = `${data.total_words} (${data.typo_cases} typos / ${data.identity_cases} identity)`;
             document.getElementById('val-tp').textContent = data.true_positives;
             document.getElementById('val-fp').textContent = data.false_positives;
             document.getElementById('val-fn').textContent = data.false_negatives;
             document.getElementById('val-tn').textContent = data.true_negatives;
+            document.getElementById('val-identity-fpr').textContent = data.identity_cases === 0
+                ? 'N/A (no identity rows)'
+                : `${(data.identity_false_positive_rate * 100).toFixed(1)}%`;
             document.getElementById('val-top1').textContent = `${data.correct_top1} (${(data.correction_accuracy_top1 * 100).toFixed(1)}%)`;
             document.getElementById('val-top5').textContent = `${data.correct_top5} (${(data.correction_accuracy_top5 * 100).toFixed(1)}%)`;
             document.getElementById('val-typo-top1').textContent = `${data.typo_top1_hits} / ${data.typo_cases} (${(data.typo_correction_top1 * 100).toFixed(1)}%)`;
             document.getElementById('val-typo-top5').textContent = `${data.typo_top5_hits} / ${data.typo_cases} (${(data.typo_correction_top5 * 100).toFixed(1)}%)`;
             document.getElementById('val-time').textContent = data.execution_time_seconds + 's';
+            document.getElementById('benchmark-note').textContent = data.identity_cases === 0
+                ? 'This typo-only dataset has no identity rows, so identity false-positive rate is not measurable. Top-1 and top-5 rates use typo rows only.'
+                : 'Accuracy, precision, recall, and F1 measure typo detection. Full-dataset correction rates include identity rows; typo-only rates use typo rows only.';
 
             const contextMetrics = data.context_benchmark;
             document.getElementById('context-val-passed').textContent = `${contextMetrics.true_positives + contextMetrics.true_negatives} / ${contextMetrics.total_cases}`;

@@ -16,7 +16,7 @@ The Live Editor sends text through this pipeline:
 6. Candidate suggestions are ranked with this composite heuristic:
 
    ```text
-   score = (4.0 * bigram_similarity) + (0.2 * log(probability)) - (1.5 * edit_distance)
+   score = (4.0 * bigram_similarity) + (0.5 * log(probability)) - (1.0 * edit_distance)
    ```
 
    `bigram_similarity` is the character bigram Dice coefficient. `probability` is the Brown Corpus unigram probability, with `pyspellchecker` dictionary frequency as a fallback. The edit distance penalty is 1 for edit distance 1 candidates, 2 for edit distance 2 candidates, and 3 for Soundex only matches. Up to 5 suggestions are returned.
@@ -34,6 +34,8 @@ LanguageTool matches and local matches are combined without returning overlappin
 
 ```text
 .
+├── .python-version
+├── .vercelignore
 ├── README.md
 ├── app.py
 ├── api_aggregator.py
@@ -41,14 +43,25 @@ LanguageTool matches and local matches are combined without returning overlappin
 ├── nlp_engine.py
 ├── benchmark_500.csv
 ├── benchmark_context.csv
+├── misspelled-words/
+│   ├── aspell.txt
+│   ├── birkbeck.txt
+│   ├── make_fast_benchmark.py
+│   ├── real_benchmark_500.csv
+│   ├── spell-testset1.txt
+│   └── BENCHMARK_SUMMARY.md
 ├── requirements.txt
+├── vercel.json
 ├── assets/
 │   ├── live-editor.png
 │   └── spelling-benchmark.png
-├── static/
-│   ├── favicon.svg
-│   ├── css/styles.css
-│   └── js/script.js
+├── public/
+│   └── static/
+│       ├── css/
+│       │   └── styles.css
+│       ├── js/
+│       │   └── script.js
+│       └── favicon.svg
 ├── templates/
 │   └── index.html
 └── tests/
@@ -57,9 +70,11 @@ LanguageTool matches and local matches are combined without returning overlappin
     └── test_spelling_dictionary.py
 ```
 
-`app.py` is the Flask entry point and serves `/`, `/api/check-text`, `/api/autocomplete`, and `/api/evaluate`. `nlp_engine.py` implements corpus loading, Soundex, candidate generation, suggestion ranking, prefix autocomplete, and word pair benchmark evaluation. `api_aggregator.py` combines LanguageTool results, local context rules, and spelling checks. The frontend in `templates/index.html` and `static/` provides debounced text checking, caret preserving highlights, suggestion popovers, autocomplete, and benchmark rendering.
+`app.py` is the Flask entry point and serves `/`, `/api/check-text`, `/api/autocomplete`, and `/api/evaluate`. `nlp_engine.py` implements corpus loading, Soundex, candidate generation, suggestion ranking, prefix autocomplete, and word pair benchmark evaluation. `api_aggregator.py` combines LanguageTool results, local context rules, and spelling checks. The frontend in `templates/index.html` and `public/static/` provides debounced text checking, caret preserving highlights, suggestion popovers, autocomplete, and benchmark rendering.
 
 `benchmark_500.csv` is the labeled word pair evaluation dataset. Despite its historical filename, it contains 730 rows: 56 typo pairs and 674 unchanged identity pairs. `benchmark_context.csv` contains four targeted examples for local context rules. Neither file is training data.
+
+The Spelling Benchmark dashboard defaults to `misspelled-words/real_benchmark_500.csv`, a 500-pair typo-only sample generated from `aspell.txt`, `spell-testset1.txt`, and `birkbeck.txt` by `make_fast_benchmark.py`. Use its dataset selector to switch to the original mixed `benchmark_500.csv`. Because the real typo-only dataset has no identity rows, its identity false-positive rate is not measurable.
 
 ## Setup and local use
 
@@ -92,7 +107,42 @@ python app.py
 
 Add accepted names or specialist terms to a root level `custom_words.txt`, with one word on each line. Lines beginning with `#` are ignored.
 
-The pinned dependencies in `requirements.txt` are Flask, Flask-CORS, requests, NLTK, pyspellchecker, and Gunicorn. Gunicorn is intended for deployment environments that support it. For local Windows development, run the Flask application with `python app.py`.
+The pinned runtime dependencies in `requirements.txt` are Flask, Flask-CORS, requests, NLTK, and pyspellchecker. For local Windows development, run the Flask application with `python app.py`.
+
+## Vercel deployment
+
+The root `app.py` exposes the Flask instance named `app`, which Vercel detects as a Python function entrypoint. Static files are stored in `public/static/` for Vercel's CDN. `vercel.json` excludes tests, screenshots, documentation, and benchmark source lists from the function bundle while retaining the CSV files required by the app routes.
+
+The app loads the NLTK Brown Corpus while the function initializes. If it is unavailable, the default behavior attempts a download during cold start; set `NLTK_DOWNLOAD_BROWN=0` in Vercel to avoid that request, with reduced corpus-based ranking and Soundex coverage. The 500-pair real typo benchmark took about 58 seconds locally, so its synchronous evaluation can approach function time limits on a slower or cold instance. `vercel.json` allows up to 300 seconds, subject to the Vercel plan limit.
+
+To deploy:
+
+1. From the repository root, review the worktree and push the runtime files to GitHub:
+
+   ```powershell
+   git status
+   git add .python-version .vercelignore vercel.json README.md app.py api_aggregator.py context_rules.py nlp_engine.py requirements.txt benchmark_500.csv benchmark_context.csv misspelled-words\real_benchmark_500.csv templates public
+   git commit -m "Prepare Flask app for Vercel"
+   git push origin <branch>
+   ```
+
+2. In Vercel, choose **Add New → Project**, import this GitHub repository, and set the root directory to `.`. Keep the framework preset as **Other** and leave build and output-directory overrides blank. Vercel detects the root `app.py`; `requirements.txt` supplies the Python dependencies.
+3. In the project’s **Settings → Environment Variables**, set `NLTK_DOWNLOAD_BROWN` to `0` for Production and Preview. Brown is not bundled with the repository; this prevents a cold-start corpus download and uses the spelling dictionary fallback instead. Optionally set `DISABLE_LANGUAGETOOL` to `1` if text should not be sent to the external LanguageTool service.
+4. Deploy, then use the assigned deployment URL. Subsequent pushes to the connected branch trigger deployments automatically.
+
+Verify the deployment from PowerShell, replacing the URL:
+
+```powershell
+$base = "https://your-project.vercel.app"
+(Invoke-WebRequest "$base/").StatusCode
+(Invoke-WebRequest "$base/static/css/styles.css").StatusCode
+(Invoke-WebRequest "$base/static/js/script.js").StatusCode
+(Invoke-WebRequest "$base/static/favicon.svg").StatusCode
+Invoke-RestMethod "$base/api/autocomplete?prefix=th"
+Invoke-RestMethod -Uri "$base/api/evaluate" -Method Post -ContentType "application/json" -Body '{"dataset":"real_benchmark_500"}' -TimeoutSec 300
+```
+
+The page and static-resource checks should return HTTP 200. Benchmark evaluation is the slowest check; if it times out, inspect the Vercel function logs and plan duration limits rather than assuming a larger `maxDuration` is available.
 
 Run the automated unit tests from the repository root:
 
@@ -116,7 +166,7 @@ Results for `benchmark_500.csv`:
 | Precision | 96.2% |
 | Recall | 89.3% |
 | F1 score | 92.6% |
-| Expected correction in Top-1 | 97.5% (712 / 730) |
+| Expected correction in Top-1 | 97.7% (713 / 730) |
 | Expected correction in Top-5 | 98.8% (721 / 730) |
 
 Accuracy, precision, recall, and F1 measure binary typo detection: whether the engine proposes a change for a typo and leaves an unchanged word alone. Top-1 and Top-5 measure whether the expected target appears in the first suggestion or first five suggestions. Both correction rates use all 730 rows in the denominator, including the 674 already correct identity rows, rather than only typo rows.

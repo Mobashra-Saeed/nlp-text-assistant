@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{tests/**,assets/**,public/**,README.md,project_explanation.txt,misspelled-words/aspell.txt,misspelled-words/birkbeck.txt,misspelled-words/spell-testset1.txt,misspelled-words/make_fast_benchmark.py,misspelled-words/BENCHMARK_SUMMARY.md}"
+    }
+  }
+}

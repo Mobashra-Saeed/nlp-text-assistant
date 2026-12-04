@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+tests/
+assets/
+README.md
+project_explanation.txt
+misspelled-words/aspell.txt
+misspelled-words/birkbeck.txt
+misspelled-words/spell-testset1.txt
+misspelled-words/make_fast_benchmark.py
+misspelled-words/BENCHMARK_SUMMARY.md
