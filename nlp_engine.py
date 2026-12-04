@@ -1,4 +1,5 @@
 import csv
+import json
 import math
 import os
 import re
@@ -7,6 +8,13 @@ from collections import defaultdict
 import nltk
 from nltk.corpus import brown
 from spellchecker import SpellChecker
+
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+BROWN_WORD_COUNTS_PATH = os.path.join(PROJECT_DIR, "brown_word_counts.json")
+LOCAL_NLTK_DATA_DIR = os.path.join(PROJECT_DIR, "nltk_data")
+if LOCAL_NLTK_DATA_DIR not in nltk.data.path:
+    nltk.data.path.insert(0, LOCAL_NLTK_DATA_DIR)
+
 
 class NLPEngine:
     def __init__(self):
@@ -34,29 +42,46 @@ class NLPEngine:
         self._build_corpus()
 
     def _build_corpus(self):
-        """Builds vocabulary and unigram distribution from NLTK Brown Corpus."""
-        try:
-            raw_words = brown.words()
-        except LookupError:
-            download_enabled = os.environ.get('NLTK_DOWNLOAD_BROWN', '1').lower() not in {
-                '0', 'false', 'no'
-            }
-            if download_enabled and nltk.download('brown', quiet=True):
-                try:
-                    raw_words = brown.words()
-                except LookupError:
+        """Build vocabulary and unigram probabilities from Brown word counts."""
+        if os.path.isfile(BROWN_WORD_COUNTS_PATH):
+            with open(BROWN_WORD_COUNTS_PATH, encoding="utf-8") as counts_file:
+                corpus_counts = json.load(counts_file)
+            if not isinstance(corpus_counts, dict) or not corpus_counts:
+                raise ValueError("Brown word-count JSON must contain a non-empty object")
+            for word, count in corpus_counts.items():
+                if (
+                    not isinstance(word, str)
+                    or not re.fullmatch(r"[a-z]+", word)
+                    or isinstance(count, bool)
+                    or not isinstance(count, int)
+                    or count <= 0
+                ):
+                    raise ValueError("Brown word-count JSON contains an invalid entry")
+                self.word_counts[word] = count
+        else:
+            try:
+                raw_words = brown.words()
+            except LookupError:
+                download_enabled = os.environ.get(
+                    "NLTK_DOWNLOAD_BROWN", "1"
+                ).lower() not in {"0", "false", "no"}
+                if download_enabled and nltk.download("brown", quiet=True):
+                    try:
+                        raw_words = brown.words()
+                    except LookupError:
+                        raw_words = []
+                else:
                     raw_words = []
-            else:
-                raw_words = []
 
-        for word in raw_words:
-            clean_word = word.lower()
-            if re.match(r'^[a-z]+$', clean_word):
-                self.word_counts[clean_word] += 1
-                self.total_words += 1
+            for word in raw_words:
+                clean_word = word.lower()
+                if re.fullmatch(r"[a-z]+", clean_word):
+                    self.word_counts[clean_word] += 1
+
+        self.total_words = sum(self.word_counts.values())
 
         self.vocabulary = set(self.word_counts.keys())
-        
+
         for word, count in self.word_counts.items():
             self.word_probs[word] = count / self.total_words
             self.length_to_words[len(word)].add(word)

@@ -18,8 +18,14 @@ class SpellingDictionaryTests(unittest.TestCase):
         self.assertIn("boutique", self.engine.get_corrections("boutiqe"))
 
     def test_engine_precomputes_known_words_and_soundex_index(self):
-        with patch("nlp_engine.brown.words", return_value=["alpha", "beta", "alpha"]):
-            engine = NLPEngine()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_counts_path = Path(temp_dir) / "missing_counts.json"
+            with patch("nlp_engine.BROWN_WORD_COUNTS_PATH", str(missing_counts_path)):
+                with patch(
+                    "nlp_engine.brown.words",
+                    return_value=["alpha", "beta", "alpha"],
+                ):
+                    engine = NLPEngine()
 
         self.assertEqual(engine.vocabulary, {"alpha", "beta"})
         self.assertEqual(
@@ -33,14 +39,29 @@ class SpellingDictionaryTests(unittest.TestCase):
         self.assertTrue(engine.is_known("ALPHA"))
 
     def test_engine_can_start_without_brown_corpus(self):
-        with patch("nlp_engine.brown.words", side_effect=LookupError):
-            with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "0"}):
-                engine = NLPEngine()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_counts_path = Path(temp_dir) / "missing_counts.json"
+            with patch("nlp_engine.BROWN_WORD_COUNTS_PATH", str(missing_counts_path)):
+                with patch("nlp_engine.brown.words", side_effect=LookupError):
+                    with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "0"}):
+                        engine = NLPEngine()
 
         self.assertEqual(engine.total_words, 0)
         self.assertTrue(engine.is_known("boutique"))
         self.assertIn("boutique", engine.get_corrections("boutiqe"))
         self.assertTrue(engine.autocomplete("bout"))
+
+    def test_engine_loads_bundled_brown_counts_without_downloading(self):
+        with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "0"}):
+            with patch("nlp_engine.brown.words", side_effect=AssertionError):
+                with patch("nlp_engine.nltk.download", side_effect=AssertionError):
+                    engine = NLPEngine()
+
+        self.assertEqual(engine.total_words, 981716)
+        self.assertEqual(len(engine.vocabulary), 40234)
+        self.assertEqual(len(engine.soundex_to_words), 3402)
+        self.assertIn("the", engine.vocabulary)
+        self.assertIn(engine.soundex("the"), engine.soundex_to_words)
 
     def test_benchmark_reports_typo_only_and_full_dataset_metrics(self):
         suggestions = {

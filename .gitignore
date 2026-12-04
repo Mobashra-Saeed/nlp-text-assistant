@@ -10,6 +10,7 @@ __pycache__/
 .env.*
 !.env.example
 custom_words.txt
+nltk_data/
 
 # Local project notes
 project_explanation.txt
