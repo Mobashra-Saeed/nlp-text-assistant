@@ -132,7 +132,7 @@ The pinned runtime dependencies in `requirements.txt` are Flask, Flask-CORS, req
 
 ## Vercel deployment
 
-The root `app.py` exposes the Flask instance named `app`, which Vercel detects as a Python function entrypoint. Static files are stored in `public/static/` for Vercel's CDN. `vercel.json` excludes the local extracted NLTK corpus, generator scripts, tests, screenshots, documentation, and benchmark source lists from the function bundle while retaining the compact Brown counts and CSV files required at runtime.
+The root `app.py` exposes the Flask instance named `app`, which Vercel detects as a Python function entrypoint. Static files are stored in `public/static/` for Vercel's CDN. `.vercelignore` keeps the local extracted NLTK corpus, generator scripts, tests, screenshots, documentation, and benchmark source lists out of the deployment upload. `vercel.json` excludes `public/**` from the Python function bundle so those assets can be served separately, while retaining the compact Brown counts and CSV files required at runtime.
 
 The app loads `brown_word_counts.json` during function initialization, so the Brown vocabulary, frequency ranking, and Soundex index are available without downloading or bundling the full extracted NLTK corpus. Set `NLTK_DOWNLOAD_BROWN=0` in Vercel as a safeguard against an unexpected download if the JSON is missing. The 500-pair real typo benchmark is evaluated synchronously: the saved [`BENCHMARK_SUMMARY.md`](misspelled-words/BENCHMARK_SUMMARY.md) records 58.452 seconds, while a rerun during the README audit took 96.527 seconds on this environment. Runtime varies with the machine and load and can approach function time limits. `vercel.json` sets a maximum duration of 300 seconds, subject to the Vercel plan limit.
 
