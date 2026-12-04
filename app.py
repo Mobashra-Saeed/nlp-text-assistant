@@ -55,6 +55,15 @@ def autocomplete():
     completions = nlp_engine.autocomplete(prefix)
     return jsonify({"prefix": prefix, "completions": completions})
 
+@app.route('/api/diagnostics', methods=['GET'])
+def diagnostics():
+    return jsonify({
+        "corpus_source": nlp_engine.corpus_source,
+        "corpus_tokens": nlp_engine.total_words,
+        "vocabulary_words": len(nlp_engine.vocabulary),
+        "soundex_keys": len(nlp_engine.soundex_to_words),
+    })
+
 @app.route('/api/evaluate', methods=['POST'])
 def evaluate():
     data = request.get_json(silent=True)

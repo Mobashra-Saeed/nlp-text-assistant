@@ -74,7 +74,7 @@ LanguageTool matches and local matches are combined without returning overlappin
     └── test_spelling_dictionary.py
 ```
 
-`app.py` is the Flask entry point and serves `/`, `/api/check-text`, `/api/autocomplete`, and `/api/evaluate`. `nlp_engine.py` implements corpus loading, Soundex, candidate generation, suggestion ranking, prefix autocomplete, and word-pair benchmark evaluation. `api_aggregator.py` combines LanguageTool results, local context rules, and spelling checks. The frontend in `templates/index.html` and `public/static/` provides debounced text checking, caret-preserving highlights, suggestion popovers, autocomplete, and benchmark rendering. The interface uses a compact 80% desktop sizing scale, restores 100% sizing at widths of 800px and below, and stacks the benchmark header with a two-column metrics grid at tablet widths.
+`app.py` is the Flask entry point and serves `/`, `/api/check-text`, `/api/autocomplete`, `/api/diagnostics`, and `/api/evaluate`. `GET /api/diagnostics` reports the loaded Brown source (`bundled_json`, `local_nltk`, `downloaded_nltk`, or `dictionary_fallback`) and corpus/index sizes without exposing filesystem paths. `nlp_engine.py` implements corpus loading, Soundex, candidate generation, suggestion ranking, prefix autocomplete, and word-pair benchmark evaluation. `api_aggregator.py` combines LanguageTool results, local context rules, and spelling checks. The frontend in `templates/index.html` and `public/static/` provides debounced text checking, caret-preserving highlights, suggestion popovers, autocomplete, and benchmark rendering. The interface uses a compact 80% desktop sizing scale, restores 100% sizing at widths of 800px and below, and stacks the benchmark header with a two-column metrics grid at tablet widths.
 
 `benchmark_500.csv` is the mixed labeled word-pair evaluation dataset. Despite its historical filename, it contains 730 rows: 56 typo pairs and 674 unchanged identity pairs. `benchmark_context.csv` contains four targeted examples for local context rules. Neither file is training data.
 
@@ -160,10 +160,11 @@ $base = "https://your-project.vercel.app"
 (Invoke-WebRequest "$base/static/js/script.js").StatusCode
 (Invoke-WebRequest "$base/static/favicon.svg").StatusCode
 Invoke-RestMethod "$base/api/autocomplete?prefix=th"
+Invoke-RestMethod "$base/api/diagnostics"
 Invoke-RestMethod -Uri "$base/api/evaluate" -Method Post -ContentType "application/json" -Body '{"dataset":"real_benchmark_500"}' -TimeoutSec 300
 ```
 
-The page and static-resource checks should return HTTP 200. Benchmark evaluation is the slowest check; if it times out, inspect the Vercel function logs and plan duration limits rather than assuming a larger `maxDuration` is available.
+The page and static-resource checks should return HTTP 200. The diagnostics response should identify `bundled_json` and report 981,716 corpus tokens, 40,234 vocabulary words, and 3,402 Soundex groups. Benchmark evaluation is the slowest check; if it times out, inspect the Vercel function logs and plan duration limits rather than assuming a larger `maxDuration` is available.
 
 Run the automated unit tests from the repository root:
 

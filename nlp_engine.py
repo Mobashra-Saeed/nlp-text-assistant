@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 import math
 import os
 import re
@@ -9,6 +10,7 @@ import nltk
 from nltk.corpus import brown
 from spellchecker import SpellChecker
 
+logger = logging.getLogger(__name__)
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 BROWN_WORD_COUNTS_PATH = os.path.join(PROJECT_DIR, "brown_word_counts.json")
 LOCAL_NLTK_DATA_DIR = os.path.join(PROJECT_DIR, "nltk_data")
@@ -39,6 +41,7 @@ class NLPEngine:
         self.soundex_to_words = defaultdict(set)
         self.known_words = set()
         self.total_words = 0
+        self.corpus_source = "dictionary_fallback"
         self._build_corpus()
 
     def _build_corpus(self):
@@ -58,9 +61,11 @@ class NLPEngine:
                 ):
                     raise ValueError("Brown word-count JSON contains an invalid entry")
                 self.word_counts[word] = count
+            self.corpus_source = "bundled_json"
         else:
             try:
                 raw_words = brown.words()
+                self.corpus_source = "local_nltk"
             except LookupError:
                 download_enabled = os.environ.get(
                     "NLTK_DOWNLOAD_BROWN", "1"
@@ -68,6 +73,7 @@ class NLPEngine:
                 if download_enabled and nltk.download("brown", quiet=True):
                     try:
                         raw_words = brown.words()
+                        self.corpus_source = "downloaded_nltk"
                     except LookupError:
                         raw_words = []
                 else:
@@ -89,6 +95,13 @@ class NLPEngine:
 
         self.known_words = (
             self.vocabulary | self.dictionary_vocabulary | self.custom_vocabulary
+        )
+        logger.info(
+            "NLPEngine corpus source=%s tokens=%d vocabulary=%d soundex_keys=%d",
+            self.corpus_source,
+            self.total_words,
+            len(self.vocabulary),
+            len(self.soundex_to_words),
         )
 
     @staticmethod

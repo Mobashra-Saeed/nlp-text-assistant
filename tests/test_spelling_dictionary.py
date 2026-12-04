@@ -37,6 +37,7 @@ class SpellingDictionaryTests(unittest.TestCase):
             engine.vocabulary | engine.dictionary_vocabulary | engine.custom_vocabulary,
         )
         self.assertTrue(engine.is_known("ALPHA"))
+        self.assertEqual(engine.corpus_source, "local_nltk")
 
     def test_engine_can_start_without_brown_corpus(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -50,6 +51,22 @@ class SpellingDictionaryTests(unittest.TestCase):
         self.assertTrue(engine.is_known("boutique"))
         self.assertIn("boutique", engine.get_corrections("boutiqe"))
         self.assertTrue(engine.autocomplete("bout"))
+        self.assertEqual(engine.corpus_source, "dictionary_fallback")
+
+    def test_engine_reports_downloaded_brown_corpus_source(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_counts_path = Path(temp_dir) / "missing_counts.json"
+            with patch("nlp_engine.BROWN_WORD_COUNTS_PATH", str(missing_counts_path)):
+                with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "1"}):
+                    with patch(
+                        "nlp_engine.brown.words",
+                        side_effect=[LookupError, ["alpha", "beta"]],
+                    ):
+                        with patch("nlp_engine.nltk.download", return_value=True):
+                            engine = NLPEngine()
+
+        self.assertEqual(engine.corpus_source, "downloaded_nltk")
+        self.assertEqual(engine.vocabulary, {"alpha", "beta"})
 
     def test_engine_loads_bundled_brown_counts_without_downloading(self):
         with patch.dict("os.environ", {"NLTK_DOWNLOAD_BROWN": "0"}):
@@ -62,6 +79,7 @@ class SpellingDictionaryTests(unittest.TestCase):
         self.assertEqual(len(engine.soundex_to_words), 3402)
         self.assertIn("the", engine.vocabulary)
         self.assertIn(engine.soundex("the"), engine.soundex_to_words)
+        self.assertEqual(engine.corpus_source, "bundled_json")
 
     def test_benchmark_reports_typo_only_and_full_dataset_metrics(self):
         suggestions = {

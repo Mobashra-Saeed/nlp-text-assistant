@@ -27,6 +27,20 @@ class AutocompleteUiTests(unittest.TestCase):
         self.assertIn('id="val-typo-top1"', html)
         self.assertIn('id="val-typo-top5"', html)
 
+    def test_diagnostics_reports_corpus_source_and_index_sizes(self):
+        response = self.client.get('/api/diagnostics')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {
+                "corpus_source": "bundled_json",
+                "corpus_tokens": 981716,
+                "vocabulary_words": 40234,
+                "soundex_keys": 3402,
+            },
+        )
+
     @patch("app.nlp_engine.evaluate_benchmark", return_value={})
     def test_benchmark_api_defaults_to_real_typo_dataset(self, evaluate_benchmark):
         response = self.client.post('/api/evaluate', json={})
